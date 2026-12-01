@@ -93,7 +93,7 @@ try{loadVoices();speechSynthesis.onvoiceschanged=loadVoices}catch(e){}
 function pickVoice(){const en=VOICES.filter(v=>/^en/i.test(v.lang)),gb=en.filter(v=>/en[-_]GB/i.test(v.lang)),us=en.filter(v=>/en[-_]US/i.test(v.lang));const fem=/female|samantha|serena|karen|moira|kate|hazel|susan|zira|aria|jenny|libby|sonia/i;return gb.find(v=>fem.test(v.name))||us.find(v=>fem.test(v.name))||gb[0]||us[0]||en[0]||null}
 function toast(m){const e=$('#ss');if(!e)return;e.textContent=m;setTimeout(showSS,5000)}
 function prime(){try{if(PRIMED||!('speechSynthesis' in window))return;PRIMED=true;const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
-let PRIMED=false,SAYN=0;
+let PRIMED=false,SAYN=0,NONET=false,CURFALL=null;try{document.addEventListener('securitypolicyviolation',e=>{if(/media|default/.test(e.effectiveDirective||'')){NONET=true;if(CURFALL)CURFALL()}})}catch(e){}
 function deviceSay(t){
  if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance=='undefined')return toast('Thiết bị/trình duyệt này không phát được âm thanh. Hãy mở web bằng Chrome hoặc Safari (không mở trong Zalo/Facebook).');
  try{const ss=speechSynthesis;ss.cancel();if(ss.paused)ss.resume();loadVoices();
@@ -105,7 +105,8 @@ function say(i){const t=ALL[i].en.replace(/\(.*?\)/g,'').replace(/;/g,',').trim(
  try{if(AUD){AUD.onerror=null;AUD.pause()}if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}
  const urls=['https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en-GB&q=','https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=en-GB&q='].map(u=>u+encodeURIComponent(t));
  let k=0;
- const fall=()=>{if(my!==SAYN)return;deviceSay(t)};
+ let fd=false;const fall=()=>{if(my!==SAYN||fd)return;fd=true;deviceSay(t)};CURFALL=fall;
+ if(NONET)return fall();
  const tryN=()=>{if(my!==SAYN)return;if(k>=urls.length)return fall();
   let done=false,a;const next=()=>{if(done)return;done=true;clearTimeout(tm);try{a&&a.pause()}catch(e){}k++;tryN()};
   const tm=setTimeout(next,2000);
