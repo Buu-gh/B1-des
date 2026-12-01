@@ -92,20 +92,27 @@ function loadVoices(){try{VOICES=speechSynthesis.getVoices()||[]}catch(e){}}
 try{loadVoices();speechSynthesis.onvoiceschanged=loadVoices}catch(e){}
 function pickVoice(){const en=VOICES.filter(v=>/^en/i.test(v.lang)),gb=en.filter(v=>/en[-_]GB/i.test(v.lang)),us=en.filter(v=>/en[-_]US/i.test(v.lang));const fem=/female|samantha|serena|karen|moira|kate|hazel|susan|zira|aria|jenny|libby|sonia/i;return gb.find(v=>fem.test(v.name))||us.find(v=>fem.test(v.name))||gb[0]||us[0]||en[0]||null}
 function toast(m){const e=$('#ss');if(!e)return;e.textContent=m;setTimeout(showSS,5000)}
+function prime(){try{if(PRIMED||!('speechSynthesis' in window))return;PRIMED=true;const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+let PRIMED=false,SAYN=0;
 function deviceSay(t){
- if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance=='undefined')return toast('Thiết bị này không phát được âm thanh. Hãy thử mở bằng Chrome/Safari.');
+ if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance=='undefined')return toast('Thiết bị/trình duyệt này không phát được âm thanh. Hãy mở web bằng Chrome hoặc Safari (không mở trong Zalo/Facebook).');
  try{const ss=speechSynthesis;ss.cancel();if(ss.paused)ss.resume();loadVoices();
-  const u=new SpeechSynthesisUtterance(t),v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';u.rate=.95;u.pitch=1.1;u.volume=1;
-  u.onerror=e=>{if(e.error!='interrupted'&&e.error!='canceled')toast('Không phát được âm thanh. Hãy bật âm lượng và tắt chế độ im lặng.')};
-  ss.speak(u)}catch(e){toast('Không phát được âm thanh.')}}
-function say(i){const t=ALL[i].en.replace(/\(.*?\)/g,'').replace(/;/g,',').trim();
- try{if(AUD)AUD.pause();if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}
- let ok=false,fb=false;const fall=()=>{if(fb||ok)return;fb=true;deviceSay(t)};
- try{const a=new Audio('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en-GB&q='+encodeURIComponent(t));AUD=a;
-  a.onplaying=()=>{ok=true};a.onerror=fall;
-  const p=a.play();if(p&&p.catch)p.catch(fall);
-  setTimeout(()=>{if(!ok){try{a.pause()}catch(e){}fall()}},3000)
- }catch(e){fall()}}
+  const u=new SpeechSynthesisUtterance(t),v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';u.rate=.95;u.pitch=1.05;u.volume=1;
+  u.onerror=e=>{if(e.error!='interrupted'&&e.error!='canceled')toast('Không phát được âm thanh. Hãy bật âm lượng, tắt chế độ im lặng rồi thử lại.')};
+  setTimeout(()=>{try{ss.speak(u);if(ss.paused)ss.resume()}catch(e){toast('Không phát được âm thanh.')}},60)}catch(e){toast('Không phát được âm thanh.')}}
+function say(i){const t=ALL[i].en.replace(/\(.*?\)/g,'').replace(/;/g,',').trim();const my=++SAYN;
+ prime();
+ try{if(AUD){AUD.onerror=null;AUD.pause()}if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}
+ const urls=['https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en-GB&q=','https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=en-GB&q='].map(u=>u+encodeURIComponent(t));
+ let k=0;
+ const fall=()=>{if(my!==SAYN)return;deviceSay(t)};
+ const tryN=()=>{if(my!==SAYN)return;if(k>=urls.length)return fall();
+  let done=false,a;const next=()=>{if(done)return;done=true;clearTimeout(tm);try{a&&a.pause()}catch(e){}k++;tryN()};
+  const tm=setTimeout(next,2000);
+  try{a=new Audio(urls[k]);AUD=a;a.preload='auto';
+   a.onplaying=()=>{done=true;clearTimeout(tm)};a.onerror=next;a.onstalled=()=>{};
+   const p=a.play();if(p&&p.catch)p.catch(next)}catch(e){next()}};
+ tryN()}
 function alts(en){return [...new Set([en,en.replace(/\s*\([^)]*\)/g,'').trim(),en.replace(/^to /i,'')])]}
 function blank(w){for(const c of alts(w.en)){const x=w.ex.toLowerCase().indexOf(c.toLowerCase());if(x>=0&&!/[a-z]/i.test(w.ex[x+c.length]||'')&&!/[a-z]/i.test(x?w.ex[x-1]:''))return{t:w.ex.slice(0,x)+'_____'+w.ex.slice(x+c.length),a:w.ex.slice(x,x+c.length)}}return null}
 /* filters */
@@ -236,7 +243,7 @@ function vFc(){const n=fc.order.length;if(!n)return `<div class="card c">🎉 B�
  if(fc.i>=n){const rest=W.filter(w=>!fc.known.has(w.i)).map(w=>w.i);return `<div class="card c"><div class="big">Xong vòng này!</div><p>Đã thuộc: ${W.filter(w=>fc.known.has(w.i)).length}/${W.length}</p><div class="row" style="justify-content:center">${rest.length?'<button class="pr" onclick="fcStart(shuffle(W.filter(w=>!fc.known.has(w.i)).map(w=>w.i)));render()">Ôn từ chưa thuộc</button>':''}<button onclick="fc.known=new Set();syncKnown();fcStart();render()">Học lại tất cả</button></div></div>`}
  const k=fc.order[fc.i],w=ALL[k];
  return `<div class="bar"><i style="width:${fc.i/n*100}%"></i></div><div class="row sp mu"><span>${fc.i+1}/${n}</span><span class="tag">${esc(w.u)} · ${esc(w.s)}</span></div>
-<div class="card fc" onclick="fc.f=!fc.f;render()">${fc.f?`<div class="big">${esc(w.vi)}</div>${w.ex?`<div class="ex">${esc(w.ex)}</div>`:''}`:`<div class="big">${esc(w.en)}</div><div class="ipa">${esc(w.ipa)}</div>`}<div class="mu" style="margin-top:14px">Nhấn để lật thẻ (phím Space)</div></div>
+<div class="card fc" onclick="fc.f=!fc.f;render()">${fc.f?`<div class="big">${esc(w.vi)}</div>${w.ex?`<div class="ex">${esc(w.ex)}</div>`:''}`:`<div class="big">${esc(w.en)}</div><div class="ipa">${esc(w.ipa)} <button class="spk" onclick="event.stopPropagation();say(${k})">🔊</button></div>`}<div class="mu" style="margin-top:14px">Nhấn để lật thẻ (phím Space)</div></div>
 <div class="row sp"><button onclick="say(${k})">🔊 Nghe</button><span class="row"><button onclick="fcNext(0)">✗ Chưa thuộc</button><button class="pr" onclick="fcNext(1)">✓ Đã thuộc</button></span></div>`}
 function fcNext(ok){if(fc.i>=fc.order.length)return;const k=fc.order[fc.i];ok?fc.known.add(k):fc.known.delete(k);syncKnown();mark(k,!!ok);fc.i++;fc.f=false;if(fc.i>=fc.order.length)rec('fc',fc.order.filter(x=>fc.known.has(x)).length,fc.order.length);render()}
 /* multiple choice */
